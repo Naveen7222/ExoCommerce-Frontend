@@ -8,6 +8,14 @@ export const getToken = () => {
   return localStorage.getItem("token");
 };
 
+export const setRefreshToken = (refreshToken) => {
+  localStorage.setItem("refreshToken", refreshToken);
+};
+
+export const getRefreshToken = () => {
+  return localStorage.getItem("refreshToken");
+};
+
 export const setUserId = (userId) => {
   localStorage.setItem("userId", userId);
 };
@@ -33,7 +41,17 @@ export const getUserId = () => {
   return user?.id || null;
 };
 
-export const logout = () => {
+export const isTokenExpired = () => {
+  const user = getUserFromToken();
+  if (!user || !user.exp) return true;
+  
+  // Check if token expires in next 5 seconds
+  return Date.now() >= (user.exp * 1000) - 5000;
+};
+
+export const logout = () => {87
   localStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
   localStorage.removeItem("userId");
 };
+  

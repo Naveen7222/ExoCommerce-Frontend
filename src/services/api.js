@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getToken, logout } from "../utils/auth";
+import { getToken, logout, getRefreshToken, setToken, setRefreshToken, isTokenExpired } from "../utils/auth";
 
 /* ========================
    BASE URL
@@ -14,14 +14,62 @@ const api = axios.create({
 });
 
 /* ========================
+   TOKEN REFRESH FLAG
+======================== */
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+
+  failedQueue = [];
+};
+
+/* ========================
    REQUEST INTERCEPTOR
 ======================== */
 
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
     const token = getToken();
 
-    if (token) {
+    // Check if token is about to expire (within 60 seconds)
+    if (token && isTokenExpired()) {
+      const refreshToken = getRefreshToken();
+
+      if (refreshToken && !isRefreshing) {
+        isRefreshing = true;
+
+        try {
+          // Call refresh endpoint
+          const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+            refreshToken: refreshToken,
+          });
+
+          // Update tokens
+          setToken(data.accessToken);
+          setRefreshToken(data.refreshToken);
+
+          // Update config with new token
+          config.headers.Authorization = `Bearer ${data.accessToken}`;
+
+          isRefreshing = false;
+          processQueue(null, data.accessToken);
+        } catch (error) {
+          isRefreshing = false;
+          processQueue(error, null);
+          logout();
+          window.location.href = "/login";
+          return Promise.reject(error);
+        }
+      }
+    } else if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
@@ -36,11 +84,58 @@ api.interceptors.request.use(
 ======================== */
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Token expired / invalid
-      logout();
-      window.location.href = "/login";
+  async (error) => {
+    const originalRequest = error.config;
+
+    // If 401 and we haven't retried yet
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      if (isRefreshing) {
+        // Queue this request
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        })
+          .then((token) => {
+            originalRequest.headers.Authorization = `Bearer ${token}`;
+            return api(originalRequest);
+          })
+          .catch((err) => {
+            return Promise.reject(err);
+          });
+      }
+
+      originalRequest._retry = true;
+      const refreshToken = getRefreshToken();
+
+      if (refreshToken) {
+        isRefreshing = true;
+
+        try {
+          const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+            refreshToken: refreshToken,
+          });
+
+          setToken(data.accessToken);
+          setRefreshToken(data.refreshToken);
+
+          api.defaults.headers.common["Authorization"] = `Bearer ${data.accessToken}`;
+          originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
+
+          isRefreshing = false;
+          processQueue(null, data.accessToken);
+
+          return api(originalRequest);
+        } catch (refreshError) {
+          isRefreshing = false;
+          processQueue(refreshError, null);
+          logout();
+          window.location.href = "/login";
+          return Promise.reject(refreshError);
+        }
+      } else {
+        // No refresh token, logout
+        logout();
+        window.location.href = "/login";
+      }
     }
 
     return Promise.reject(error);
@@ -117,10 +212,28 @@ export const registerAuthUser = async ({ email, password }) => {
   return data; // { authUserId }
 };
 
-// 2️⃣ LOGIN
+// 2️⃣ LOGIN (Legacy - returns only access token)
 export const loginUser = async (credentials) => {
   const { data } = await api.post("/auth/login", credentials);
   return data; // { token }
+};
+
+// 2️⃣ LOGIN V2 (With Refresh Token)
+export const loginUserV2 = async (credentials) => {
+  const { data } = await api.post("/auth/login/v2", credentials);
+  return data; // { accessToken, refreshToken, tokenType }
+};
+
+// 2️⃣ REFRESH TOKEN
+export const refreshAccessToken = async (refreshToken) => {
+  const { data } = await api.post("/auth/refresh", { refreshToken });
+  return data; // { accessToken, refreshToken, tokenType }
+};
+
+// 2️⃣ LOGOUT
+export const logoutUser = async () => {
+  const { data } = await api.post("/auth/logout");
+  return data;
 };
 
 // 3️⃣ PROMOTE USER TO ADMIN

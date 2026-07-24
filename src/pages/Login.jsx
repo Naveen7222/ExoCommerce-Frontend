@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../components/ui/Button";
 import Input from "../components/ui/Input";
-import { loginUser } from "../services/api";
-import { setToken, getRole, setUserId, getUserId } from "../utils/auth";
+import { loginUserV2 } from "../services/api";
+import { setToken, setRefreshToken, getRole, setUserId, getUserId } from "../utils/auth";
 import { useToast } from "../components/ui/Toast";
 
 export default function Login() {
@@ -20,13 +20,15 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const response = await loginUser({ email, password });
+      const response = await loginUserV2({ email, password });
 
-      if (!response?.token) {
-        throw new Error("Token not received");
+      if (!response?.accessToken || !response?.refreshToken) {
+        throw new Error("Tokens not received");
       }
 
-      setToken(response.token);
+      // Store both tokens
+      setToken(response.accessToken);
+      setRefreshToken(response.refreshToken);
 
       // Extract and store userId from token
       const userId = getUserId();
