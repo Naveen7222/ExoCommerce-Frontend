@@ -113,7 +113,7 @@ export default function Login() {
               type="submit"
               variant="primary"
               className="w-full py-4 text-lg font-bold shadow-lg shadow-primary/25"
-              loading={loading}
+              isLoading={loading}
             >
               Sign In
             </Button>

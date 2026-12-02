@@ -11,6 +11,7 @@ const SERVICES = [
 ];
 
 export function ServiceWakeup() {
+  if (true) return null;
   useEffect(() => {
     console.log("🔄 Waking all services...");
 

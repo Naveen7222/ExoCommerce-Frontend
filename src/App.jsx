@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { ServiceWakeup } from "./components/ServiceWakeup";
 import AppLayout from "./layouts/AppLayout";
@@ -7,7 +6,6 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ProductDetails from "./pages/ProductDetails";
 import NotFound from "./pages/NotFound";
-
 import AdminProducts from "./admin/AdminProducts";
 import AddProduct from "./admin/AddProduct";
 import EditProduct from "./admin/EditProduct";
@@ -21,11 +19,12 @@ import MyOrders from "./pages/MyOrders";
 import Profile from "./pages/Profile";
 import PromoteUser from "./admin/PromoteUser";
 import DemoteAdmin from "./admin/DemoteAdmin";
+import { ModalProvider } from "./context/ModalContext";
+import { CartProvider } from "./context/CartContext";
+import { ToastProvider } from "./components/ui/Toast";
 
-
-
-const router = createBrowserRouter(
-  [
+export default function App() {
+  const router = createBrowserRouter([
     {
       element: <AppLayout />,
       children: [
@@ -43,9 +42,8 @@ const router = createBrowserRouter(
             <ProtectedRoute allowedRoles={["USER", "ADMIN"]}>
               <Profile />
             </ProtectedRoute>
-          )
+          ),
         },
-
 
         // ===== ADMIN ROUTES =====
         {
@@ -112,22 +110,14 @@ const router = createBrowserRouter(
             </ProtectedRoute>
           ),
         },
-
         {
           path: "*",
           element: <NotFound />,
         },
       ],
     },
-  ]
-);
+  ]);
 
-import { ModalProvider } from "./context/ModalContext";
-import { CartProvider } from "./context/CartContext";
-
-import { ToastProvider } from "./components/ui/Toast";
-
-export default function App() {
   return (
     <ModalProvider>
       <CartProvider>
