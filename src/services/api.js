@@ -246,3 +246,36 @@ export const fetchMyOrders = async () => {
   const { data } = await api.get("/orders/my");
   return data;
 };
+
+// ========================
+// AI
+// ========================
+
+export const sendChatMessage = async (message, history, summary) => {
+  const { data } = await api.post("/api/ai/chat", {
+    message,
+    featureField: "General",
+    history,
+    summary,
+  });
+
+  return data;
+};
+
+export const extractMemories = async (messages, summary) => {
+  const { data } = await api.post("/api/ai/memory/extract", {
+    messages,
+    summary,
+  });
+
+  return data;
+};
+
+export const fetchMemories = async () => {
+  const { data } = await api.get("/api/ai/memory");
+  return data;
+};
+
+export const deleteMemory = async (memoryId) => {
+  await api.delete(`/api/ai/memory/${memoryId}`);
+};
